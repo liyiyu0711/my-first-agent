@@ -1,6 +1,6 @@
-def main():
-    print("Hello from my-first-agent!")
+from agent.core import run_agent
 
+from tests.test_agent import run_all_tests
 
 if __name__ == "__main__":
-    main()
+    run_all_tests()
