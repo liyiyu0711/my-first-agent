@@ -80,7 +80,7 @@ python main.py
 
 ## 代码仓库
 
-https://github.com/[你的GitHub用户名]/my-first-agent
+https://github.com/liyiyu0711/my-first-agent
 
 ## 许可证
 
