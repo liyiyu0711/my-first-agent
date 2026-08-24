@@ -1,6 +1,7 @@
 import requests
 import json
 import time
+import httpx
 from agent.tools import get_current_time, calculate, echo
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
@@ -123,22 +124,51 @@ def run_agent(user_input: str) -> str:
 
 def execute_tool(tool_name: str,args: list) -> str:
     """
-    根据工具名和参数执行对应的工具函数
+    通过HTTP调用MCP服务器上的工具。
     """
-    if tool_name == "get_current_time":
-         return get_current_time()
-    elif tool_name == "calculate":
-        if len(args) >= 3:
-            a = float(args[0])
-            b = float(args[1])
-            op = args[2]
-            return str(calculate(a, b, op))
+    mcp_url = "http://127.0.0.1:8000"
+
+    try:
+        if tool_name == "get_current_time":
+            response = httpx.get(f"{mcp_url}/tools/get_current_time", timeout = 10)
+            response.raise_for_status()
+            return response.json()["result"]
+
+        elif tool_name == "calculate":
+            if len(args) < 3:
+                return "calculate 工具需要三个参数：数字1, 数字2, 运算符"
+
+            try:
+                a = float(args[0])
+                b = float(args[1])
+                operator = args[2]
+            except ValueError:
+                return "calculate 工具的前两个参数必须是数字"
+
+            payload = {"a": a, "b": b, "operator": operator}
+            response = httpx.post(f"{mcp_url}/tools/calculate", json=payload, timeout = 10)
+            response.raise_for_status()
+            result = response.json()
+
+            if "error" in result:
+                return f"错误: {result['error']}"
+            return str(result["result"])
+
+        elif tool_name == "echo":
+            if len(args) < 1:
+                return "echo 工具需要一个参数：文本"
+            payload = {"text": args[0]}
+            response = httpx.post(f"{mcp_url}/tools/echo", json=payload, timeout = 10)
+            response.raise_for_status()
+            return response.json()["result"]
+
         else:
-            return "calculate工具需要三个参数：a, b, op"
-    elif tool_name == "echo":
-        if len(args)>= 1:
-            return echo(args[0])
-        else:
-            return "echo工具需要一个参数：message"
-    else:
-        return f"未知的工具名：{tool_name}"
+            return f"未知工具: {tool_name}"
+
+    except httpx.ConnectError:
+        return f"错误：无法连接到 MCP 服务器，请确保服务器正在运行。"
+    except httpx.TimeoutError:
+        return f"错误：请求 MCP 服务器超时，请检查网络连接。"
+    except Exception as e:
+        return f"HTTP 错误: 调用MCP工具时发生异常: {str(e)}"
+    
